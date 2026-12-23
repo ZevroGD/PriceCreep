@@ -1,4 +1,3 @@
-import { DurableObject } from "cloudflare:workers";
 import { PLANS } from "./plans.js";
 
 const price = plan => plan.history.at(-1)[1];
@@ -21,30 +20,30 @@ async function read(url) {
   } catch { return ""; }
 }
 
-export class PriceLog extends DurableObject {
-  async check() {
-    const pages = {};
-    const checks = (await this.ctx.storage.get("checks")) || {};
-    const day = new Date().toISOString().slice(0, 10);
-    for (const plan of PLANS) {
-      pages[plan.url] ??= await read(plan.url);
-      const result = judge(pages[plan.url], plan);
-      const old = checks[plan.id] || {};
-      checks[plan.id] = { ...result, day, confirmed: result.state === "confirmed" ? day : old.confirmed };
-    }
-    await this.ctx.storage.put("checks", checks);
-  }
-  async checks() { return (await this.ctx.storage.get("checks")) || {}; }
-}
+const TABLE = "CREATE TABLE IF NOT EXISTS snapshots (day TEXT, plan TEXT, price REAL, state TEXT, seen TEXT, PRIMARY KEY (day, plan))";
 
-const log = env => env.LOG.get(env.LOG.idFromName("main"));
+async function check(env) {
+  await env.DB.prepare(TABLE).run();
+  const day = new Date().toISOString().slice(0, 10), pages = {}, rows = [];
+  for (const plan of PLANS) {
+    pages[plan.url] ??= await read(plan.url);
+    const r = judge(pages[plan.url], plan);
+    rows.push(env.DB.prepare("INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?,?)")
+      .bind(day, plan.id, price(plan), r.state, JSON.stringify(r.seen || [])));
+  }
+  await env.DB.batch(rows);
+}
 
 export default {
   async fetch(req, env, ctx) {
     if (new URL(req.url).pathname !== "/api/prices") return env.ASSETS.fetch(req);
-    const checks = await log(env).checks();
-    if (!Object.keys(checks).length) ctx.waitUntil(log(env).check());
-    return Response.json(PLANS.map(p => ({ ...p, check: checks[p.id] || null })));
+    await env.DB.prepare(TABLE).run();
+    const { results } = await env.DB.prepare("SELECT * FROM snapshots ORDER BY day").all();
+    if (!results.length) ctx.waitUntil(check(env));
+    return Response.json(PLANS.map(p => {
+      const mine = results.filter(r => r.plan === p.id), last = mine.at(-1);
+      return { ...p, days: mine.length, check: last ? { day: last.day, state: last.state, seen: JSON.parse(last.seen) } : null };
+    }));
   },
-  async scheduled(_, env) { await log(env).check(); }
+  async scheduled(_, env) { await check(env); }
 };

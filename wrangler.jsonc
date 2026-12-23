@@ -3,7 +3,10 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS" },
-  "durable_objects": { "bindings": [{ "name": "LOG", "class_name": "PriceLog" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PriceLog"] }],
+  "d1_databases": [{ "binding": "DB", "database_name": "pricecreep", "database_id": "877e16cc-d598-4f75-ab66-4486918ca31c" }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PriceLog"] },
+    { "tag": "v2", "deleted_classes": ["PriceLog"] }
+  ],
   "triggers": { "crons": ["17 6 * * *"] }
 }

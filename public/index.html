@@ -1,52 +1,49 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PriceCreep: AI subscription prices</title>
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fff;--ink:#141414;--dim:#656565;--rule:#e2e2e2;--Claude:#c4551c;--ChatGPT:#0b7d5c;--Google:#1c62d1;--Perplexity:#087483;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#f2f2f2;--dim:#a0a0a0;--rule:#303030;--Claude:#f08a52;--ChatGPT:#35c795;--Google:#6da4ff;--Perplexity:#48c4d4}}
+:root{--bg:#edf1ee;--ink:#13231e;--dim:#52645e;--step:#d3ddd7;--Claude:#a94412;--ChatGPT:#08694d;--Google:#1756bd;--Perplexity:#076a78;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#13201c;--ink:#eaf2ee;--dim:#9db0a9;--step:#22352f;--Claude:#f49560;--ChatGPT:#4ad3a2;--Google:#84b2ff;--Perplexity:#5bd0df}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:52rem;margin:auto;padding:0 20px 64px}
-header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:20px 0 14px;border-bottom:2px solid var(--ink)}
-h1{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
-header span,.note,small{color:var(--dim);font-size:.8rem}
-h2{font-size:1.1rem;margin:40px 0 4px}
-nav{display:flex;overflow-x:auto;gap:20px;border-bottom:1px solid var(--rule);margin-top:16px}
-button{font:inherit;white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:10px 0;cursor:pointer}
-button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);font-weight:500}
-.row{display:grid;grid-template-columns:8.5rem 1fr 3.8rem;gap:10px;align-items:center;min-height:30px}
-.track{height:12px;border-left:1px solid var(--dim)}
-.bar{height:100%;min-width:2px;background:var(--c)}
-.row b{text-align:right;font-weight:500}
-.axis{display:flex;justify-content:space-between;margin:4px 4.4rem 0 9.1rem;color:var(--dim);font-size:.75rem;border-top:1px solid var(--rule)}
-table{width:100%;border-collapse:collapse;margin-top:8px}
-th{font-weight:400;color:var(--dim);font-size:.8rem}
-th,td{text-align:right;padding:10px 0 10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
-th:first-child,td:first-child{text-align:left;padding-left:0}
-a{color:inherit;text-underline-offset:3px}small{display:block}
-.dot{display:inline-block;width:8px;height:8px;background:var(--c);margin-right:8px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:46rem;margin:auto;padding:28px 18px 64px}
+h1,h2,.price{font-family:"Big Shoulders Display",Impact,sans-serif;letter-spacing:-.01em;line-height:1}
+h1{font-size:clamp(3.2rem,15vw,6rem);font-weight:900;margin:0}
+h2{font-size:1.9rem;margin:48px 0 12px}
+p{max-width:65ch;color:var(--dim);margin:8px 0}
+nav{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0}
+button{font:inherit;font-weight:600;border:0;border-radius:4px;background:none;color:var(--dim);padding:8px 11px;cursor:pointer;transition:transform .12s ease-out}
+button:active{transform:scale(.97)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.step{margin-left:calc(var(--i)*7%);background:var(--step);padding:10px 12px;margin-bottom:3px;display:flex;gap:14px;align-items:center}
+.price{font-size:2.3rem;font-weight:900;min-width:4.6rem}
+.who{display:flex;flex-wrap:wrap;column-gap:12px;font-weight:600}
+a{color:var(--c);text-underline-offset:3px}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--step)}
+li small{display:block;color:var(--dim)}li b{white-space:nowrap;font-weight:600}
 </style></head><body><main>
-<header><h1>PriceCreep</h1><span>US monthly prices, before tax</span></header>
+<h1>PriceCreep</h1>
+<p>What AI subscriptions cost in the US each month, before tax.</p>
 <nav aria-label="Filter by service"></nav>
-<h2>Price per month</h2><div id="chart">Loading prices…</div>
-<h2>Plans</h2>
-<table><thead><tr><th>Plan</th><th>Month</th><th>12 months paid monthly</th></tr></thead><tbody></tbody></table>
-<h2>Changes</h2><div id="changes" class="note"></div>
+<div id="stairs" aria-label="Price levels, cheapest first">Loading prices…</div>
+<h2>Every plan</h2><ul></ul>
+<h2>History</h2><p id="history"></p>
 </main><script>
 const $=s=>document.querySelector(s);let plans=[],pick="All";
 const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:n%1?2:0});
-const now=p=>p.history.at(-1)[1],color=(e,p)=>(e.style.setProperty("--c","var(--"+p.service.split(" ")[0]+")"),e);
-const status=c=>!c?"Not checked automatically yet":c.state==="confirmed"?"Confirmed "+c.day:c.state==="differs"?"Possible change, page shows $"+c.seen.join(", $"):"Official page unreadable on "+c.day;
+const now=p=>p.history.at(-1)[1];
+const link=(p,text)=>{const a=el("a",text);a.href=p.url;a.style.setProperty("--c","var(--"+p.service.split(" ")[0]+")");return a};
+const date=d=>{const age=Math.floor((Date.now()-Date.parse(d))/864e5);return age<1?"today":age<8?new Intl.RelativeTimeFormat("en").format(-age,"day"):"on "+d};
+const status=c=>!c?"Not checked automatically yet":c.state==="confirmed"?"Confirmed "+date(c.day):c.state==="differs"?"Possible change: page shows $"+c.seen.join(", $"):"Couldn’t read the official page "+date(c.day);
 function draw(){
   $("nav").replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;draw()};return b}));
   const list=plans.filter(p=>pick==="All"||p.service===pick).sort((a,b)=>now(a)-now(b));
-  const top=Math.ceil(Math.max(...list.map(now))/100)*100;
-  const axis=el("div",null,"axis");axis.append(...[0,top/2,top].map(n=>el("span",money(n))));
-  $("#chart").replaceChildren(...list.map(p=>{const r=el("div",null,"row"),t=el("div",null,"track"),b=el("div",null,"bar");b.style.width=now(p)/top*100+"%";t.append(color(b,p));r.append(el("span",p.service+" "+p.name),t,el("b",money(now(p))));return r}),axis);
-  $("tbody").replaceChildren(...list.map(p=>{const tr=el("tr"),td=el("td"),a=el("a",p.service+" "+p.name);a.href=p.url;td.append(color(el("span",null,"dot"),p),a,el("small",status(p.check)));tr.append(td,el("td",money(now(p))),el("td",money(Math.round(now(p)*1200)/100)));return tr}));
-  const moved=list.flatMap(p=>p.history.slice(1).map(([d,v],i)=>[d,p.service+" "+p.name+": "+money(p.history[i][1])+" to "+money(v)])).sort().reverse();
-  $("#changes").replaceChildren(...(moved.length?moved.map(([d,t])=>el("p",d+", "+t)):[el("p","No price changes recorded since tracking began on December 23, 2026.")]));
+  $("#stairs").replaceChildren(...[...new Set(list.map(now))].map((v,i)=>{const s=el("div",null,"step"),who=el("div",null,"who");s.style.setProperty("--i",i);who.append(...list.filter(p=>now(p)===v).map(p=>link(p,p.service+" "+p.name)));s.append(el("span",money(v),"price"),who);return s}));
+  $("ul").replaceChildren(...list.map(p=>{const li=el("li"),d=el("div");d.append(link(p,p.service+" "+p.name),el("small",status(p.check)));li.append(d,el("b",money(now(p))+" a month"));return li}));
+  const moved=list.flatMap(p=>p.history.slice(1).map(([d,v],i)=>p.service+" "+p.name+" went from "+money(p.history[i][1])+" to "+money(v)+" on "+d+"."));
+  const days=Math.max(0,...list.map(p=>p.days)),word=new Intl.PluralRules("en").select(days)==="one"?"snapshot":"snapshots";
+  $("#history").textContent=moved.length?moved.join(" "):"No price changes recorded since December 23, 2026. "+days+" daily "+word+" saved.";
 }
-fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()}).catch(()=>$("#chart").textContent="Prices didn’t load. Reload the page to try again.");
+fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()}).catch(()=>$("#stairs").textContent="Prices didn’t load. Reload the page to try again.");
 </script></body></html>
