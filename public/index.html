@@ -1,56 +1,73 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PriceCreep: AI subscription prices</title>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#edf1ee;--ink:#13231e;--dim:#52645e;--step:#d3ddd7;--Claude:#a94412;--ChatGPT:#08694d;--Google:#1756bd;--Perplexity:#076a78;color-scheme:light dark}
-@media(prefers-color-scheme:dark){:root{--bg:#13201c;--ink:#eaf2ee;--dim:#9db0a9;--step:#22352f;--Claude:#f49560;--ChatGPT:#4ad3a2;--Google:#84b2ff;--Perplexity:#5bd0df}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums}
-main{max-width:46rem;margin:auto;padding:28px 18px 64px}
-h1,h2,.price{font-family:"Big Shoulders Display",Impact,sans-serif;letter-spacing:-.01em;line-height:1}
-h1{font-size:clamp(3.2rem,15vw,6rem);font-weight:900;margin:0}
-h2{font-size:1.9rem;margin:48px 0 12px}
-p{max-width:65ch;color:var(--dim);margin:8px 0}
-nav{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0}
-button{font:inherit;font-weight:600;border:0;border-radius:4px;background:none;color:var(--dim);padding:8px 11px;cursor:pointer;transition:transform .12s ease-out}
-button:active{transform:scale(.97)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.app{display:grid;gap:24px;margin-top:24px}
-#panel{background:var(--step);border-radius:10px;padding:18px}
-#panel h2{margin:0;font-size:1.6rem}.price{font-size:4.5rem;font-weight:900}
-svg{display:block;width:100%;height:auto;margin-top:12px;font-size:11px;fill:var(--dim)}
-h3{font-size:.95rem;margin:18px 0 4px;color:var(--dim)}
-.row{display:flex;justify-content:space-between;width:100%;text-align:left;padding:12px 10px;color:var(--ink);border-radius:6px}
-button.row[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-a{color:inherit;text-underline-offset:3px}
-@media(min-width:760px){main{max-width:64rem}.app{grid-template-columns:1fr 19rem;align-items:start}#panel{position:sticky;top:20px}}
-</style></head><body><main>
-<h1>PriceCreep</h1>
-<p>What AI subscriptions cost in the US each month, before tax.</p>
-<div class="app"><section id="panel" aria-live="polite">Loading prices…</section><div><nav aria-label="Filter by service"></nav><div id="list"></div></div></div>
+:root{--bg:#0b0f19;--card:#151b2b;--ink:#eef0f6;--dim:#96a0b8;--line:#252d42;--accent:#6366f1;--up:#f87171;--down:#4ade80;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}
+header div,main{max-width:54rem;margin:auto;padding:0 16px}
+header div{display:flex;justify-content:space-between;align-items:center;height:52px}
+a{color:inherit}header a{text-decoration:none;color:var(--dim);margin-left:16px}header strong{font-size:16px;letter-spacing:-.02em}
+h1{font-size:22px;letter-spacing:-.02em;margin:20px 0 2px;line-height:1.3}h2{font-size:16px;margin:32px 0 8px}
+p{color:var(--dim);margin:4px 0;max-width:65ch}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+input{width:100%;margin:14px 0 8px;font-size:16px}
+.tools{display:flex;gap:8px}.tools select{flex:1;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0;border:1px solid var(--line);border-radius:12px}
+.stats div{padding:8px 10px;color:var(--dim);font-size:12px}.stats b{display:block;color:var(--ink);font-size:18px}
+#list{background:var(--card);border-radius:12px;overflow:hidden}
+details{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:1fr auto;gap:12px;padding:11px 14px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary b{font-size:17px;text-align:right}summary small{display:block;font-weight:400;color:var(--dim);font-size:12px}
+details[open] summary{box-shadow:inset 3px 0 var(--accent)}
+.more{padding:0 14px 14px;color:var(--dim)}
+svg{display:block;width:100%;height:auto;margin:4px 0 8px;font-size:10px;fill:var(--dim)}
+.up{color:var(--up)!important}.down{color:var(--down)!important}
+:focus-visible{outline:2px solid var(--accent)}
+</style></head><body>
+<header><div><strong>PriceCreep</strong><nav><a href="#prices">Prices</a><a href="#history">History</a><a href="#about">About</a></nav></div></header>
+<main id="prices">
+<h1>Track what AI subscriptions cost</h1><p>US monthly prices before tax.</p>
+<input type="search" id="q" placeholder="Search plans or providers" aria-label="Search plans or providers">
+<div class="tools"><select id="who" aria-label="Provider"><option>All providers</option></select>
+<select id="sort" aria-label="Sort"><option value="low">Cheapest first</option><option value="high">Most expensive first</option><option value="new">Recently changed</option></select></div>
+<div class="stats" id="stats"></div>
+<div id="list"><p style="padding:14px">Loading prices…</p></div>
+<h2 id="history">Price changes</h2><div id="changes"></div>
+<h2 id="about">About</h2><p>A daily check looks for each listed price on the provider’s official page. If it can’t confirm one, the plan says so. Tap a plan to see its saved history.</p>
 </main><script>
-const $=s=>document.querySelector(s);let plans=[],pick="All";
+const $=s=>document.querySelector(s),open=new Set();let plans=[];
 const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:n%1?2:0});
-const now=p=>p.history.at(-1)[1];
+const now=p=>p.history.at(-1)[1],moved=p=>p.history.length>1?p.history.at(-1)[0]:"";
 const date=d=>new Date(d+"T00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
-let chosen="claude-pro";
+const status=c=>!c?"Not checked yet":c.state==="confirmed"?"Confirmed "+date(c.day):c.state==="differs"?"Possible change, page shows $"+c.seen.join(", $"):"Couldn’t read official page "+date(c.day);
 function chart(p){
-  const data=p.series.length?p.series:[["2026-12-23",now(p),false]],top=Math.max(...data.map(d=>d[1]))*1.4;
-  const t=data.map(d=>Date.parse(d[0])),span=t.at(-1)-t[0];
-  const x=i=>span?44+(t[i]-t[0])/span*266:177,y=v=>150-v/top*140;
-  const path=data.map((d,i)=>i?"H"+x(i)+"V"+y(d[1]):"M"+x(0)+" "+y(d[1])).join("");
-  const grid=[0,.5,1].map(f=>{const v=now(p)*f;return `<line x1="40" x2="320" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".15"/><text x="0" y="${y(v)+4}">$${+v.toFixed(2)}</text>`}).join("");
-  const dots=data.length<60?data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[1])}" r="4" stroke="currentColor" stroke-width="2" fill="${d[2]?"currentColor":"var(--step)"}"/>`).join(""):"";
-  const ends=span?`<text x="44" y="170">${date(data[0][0])}</text><text x="310" y="170" text-anchor="end">${date(data.at(-1)[0])}</text>`:`<text x="177" y="170" text-anchor="middle">${date(data[0][0])}</text>`;
-  return `<svg viewBox="0 0 320 175" role="img" aria-label="Saved price history" style="color:var(--${p.service.split(" ")[0]})">${grid}<path d="${path}" fill="none" stroke="currentColor" stroke-width="3"/>${dots}${ends}</svg>`;
+  const d=p.series.length?p.series:[[p.history[0][0],now(p),false]],t=d.map(r=>Date.parse(r[0])),span=t.at(-1)-t[0];
+  const top=Math.max(...d.map(r=>r[1]))*1.25,x=i=>span?40+(t[i]-t[0])/span*270:175,y=v=>80-v/top*70;
+  const line=d.map((r,i)=>i?"H"+x(i)+"V"+y(r[1]):"M"+x(0)+" "+y(r[1])).join("");
+  return `<svg viewBox="0 0 320 100" role="img" aria-label="Saved price history"><path d="M36 80H318M36 ${y(now(p))}H318" stroke="#252d42"/><text x="0" y="83">$0</text><text x="0" y="${y(now(p))+3}">$${now(p)}</text><path d="${line}" fill="none" stroke="#6366f1" stroke-width="2"/>${d.length<60?d.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r[1])}" r="3.5" stroke="#6366f1" stroke-width="2" fill="${r[2]?"#6366f1":"#151b2b"}"/>`).join(""):""}<text x="${x(0)}" y="96" text-anchor="middle">${date(d[0][0])}</text>${span?`<text x="310" y="96" text-anchor="end">${date(d.at(-1)[0])}</text>`:""}</svg>`;
 }
-const status=c=>!c?"Not checked automatically yet":c.state==="confirmed"?"Confirmed on the official page "+date(c.day):c.state==="differs"?"Possible change: page shows $"+c.seen.join(", $"):"Couldn’t read the official page on "+date(c.day);
 function draw(){
-  $("nav").replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;if(s!=="All")chosen=plans.find(p=>p.service===s).id;draw()};return b}));
-  const p=plans.find(p=>p.id===chosen),a=el("a","Official pricing page");a.href=p.url;
-  const g=el("div");g.innerHTML=chart(p);
-  $("#panel").replaceChildren(el("h2",p.service+" "+p.name),el("div",money(now(p)),"price"),el("div","a month, US, before tax"),g,el("p",status(p.check)+". Filled dots are days the page confirmed the price."),a);
-  $("#list").replaceChildren(...[...new Set(plans.map(p=>p.service))].filter(s=>pick==="All"||s===pick).flatMap(s=>[el("h3",s),...plans.filter(p=>p.service===s).map(p=>{const b=el("button",null,"row");b.append(el("span",p.name),el("b",money(now(p))));b.setAttribute("aria-pressed",p.id===chosen);b.onclick=()=>{chosen=p.id;draw();if(innerWidth<760)$("#panel").scrollIntoView({behavior:"smooth"})};return b})]));
+  const q=$("#q").value.trim().toLowerCase(),who=$("#who").value,sort=$("#sort").value;
+  const list=plans.filter(p=>(who==="All providers"||p.service===who)&&(p.service+" "+p.name).toLowerCase().includes(q))
+    .sort((a,b)=>sort==="high"?now(b)-now(a):sort==="new"?moved(b).localeCompare(moved(a))||now(a)-now(b):now(a)-now(b));
+  const stat=(v,t)=>{const d=el("div");d.append(el("b",v),t);return d};
+  $("#stats").replaceChildren(stat(list.length,"plans shown"),stat(list.length?money(Math.round(list.reduce((s,p)=>s+now(p),0)/list.length*100)/100):"None","average a month"),stat(list.filter(moved).length,"changed"));
+  $("#list").replaceChildren(...(list.length?list.map(p=>{
+    const d=el("details"),s=el("summary"),l=el("span",p.service+" "+p.name),r=el("b",money(now(p)));
+    const before=p.history.at(-2)?.[1];
+    l.append(el("small",status(p.check)));
+    r.append(el("small",before==null?"a month":(now(p)>before?"▲ up from ":"▼ down from ")+money(before),before==null?"":now(p)>before?"up":"down"));
+    s.append(l,r);const more=el("div",null,"more");more.innerHTML=chart(p);
+    const a=el("a","Official pricing page");a.href=p.url;more.append(el("p",money(Math.round(now(p)*1200)/100)+" over 12 months paid monthly. Filled dots were confirmed on the official page."),a);
+    d.open=open.has(p.id);d.ontoggle=()=>d.open?open.add(p.id):open.delete(p.id);d.append(s,more);return d;
+  }):[el("p","No plans match. Clear the search or choose All providers.")]));
+  const changes=plans.flatMap(p=>p.history.slice(1).map(([day,v],i)=>[day,`${p.service} ${p.name}: ${money(p.history[i][1])} to ${money(v)}`])).sort().reverse();
+  $("#changes").replaceChildren(...(changes.length?changes.map(([day,t])=>el("p",date(day)+", "+t)):[el("p","No changes recorded since tracking began on Dec 23, 2026.")]));
 }
-fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()}).catch(()=>$("#panel").textContent="Prices didn’t load. Reload the page to try again.");
+fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;for(const s of new Set(d.map(p=>p.service)))$("#who").append(el("option",s));$("#q").oninput=$("#who").onchange=$("#sort").onchange=draw;draw()})
+  .catch(()=>$("#list").textContent="Prices didn’t load. Reload the page to try again.");
 </script></body></html>

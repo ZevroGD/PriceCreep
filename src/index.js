@@ -14,7 +14,7 @@ export function judge(text, plan) {
 
 async function read(url) {
   try {
-    const r = await fetch(url, { headers: { "user-agent": "pricecreep (daily price check)", "accept-language": "en-US" }, signal: AbortSignal.timeout(15000) });
+    const r = await fetch(url, { headers: { "user-agent": "pricecreep (daily price check)", "accept-language": "en-US" }, signal: AbortSignal.timeout(10000) });
     if (!r.ok) return "";
     return (await r.text()).replace(/<(script|style)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   } catch { return ""; }
@@ -25,8 +25,8 @@ const TABLE = "CREATE TABLE IF NOT EXISTS snapshots (day TEXT, plan TEXT, price 
 async function check(env) {
   await env.DB.prepare(TABLE).run();
   const day = new Date().toISOString().slice(0, 10), pages = {}, rows = [];
+  await Promise.all([...new Set(PLANS.map(p => p.url))].map(async u => { pages[u] = await read(u); }));
   for (const plan of PLANS) {
-    pages[plan.url] ??= await read(plan.url);
     const r = judge(pages[plan.url], plan);
     rows.push(env.DB.prepare("INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?,?)")
       .bind(day, plan.id, price(plan), r.state, JSON.stringify(r.seen || [])));
