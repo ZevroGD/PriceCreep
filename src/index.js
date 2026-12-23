@@ -42,7 +42,7 @@ export default {
     if (!results.length) ctx.waitUntil(check(env));
     return Response.json(PLANS.map(p => {
       const mine = results.filter(r => r.plan === p.id), last = mine.at(-1);
-      return { ...p, days: mine.length, check: last ? { day: last.day, state: last.state, seen: JSON.parse(last.seen) } : null };
+      return { ...p, series: mine.map(r => [r.day, r.price, r.state === "confirmed"]), check: last ? { day: last.day, state: last.state, seen: JSON.parse(last.seen) } : null };
     }));
   },
   async scheduled(_, env) { await check(env); }

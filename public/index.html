@@ -14,36 +14,43 @@ p{max-width:65ch;color:var(--dim);margin:8px 0}
 nav{display:flex;flex-wrap:wrap;gap:4px;margin:20px 0}
 button{font:inherit;font-weight:600;border:0;border-radius:4px;background:none;color:var(--dim);padding:8px 11px;cursor:pointer;transition:transform .12s ease-out}
 button:active{transform:scale(.97)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.step{margin-left:calc(var(--i)*7%);background:var(--step);padding:10px 12px;margin-bottom:3px;display:flex;gap:14px;align-items:center}
-.price{font-size:2.3rem;font-weight:900;min-width:4.6rem}
-.who{display:flex;flex-wrap:wrap;column-gap:12px;font-weight:600}
-a{color:var(--c);text-underline-offset:3px}
-ul{list-style:none;padding:0;margin:0}
-li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--step)}
-li small{display:block;color:var(--dim)}li b{white-space:nowrap;font-weight:600}
+.app{display:grid;gap:24px;margin-top:24px}
+#panel{background:var(--step);border-radius:10px;padding:18px}
+#panel h2{margin:0;font-size:1.6rem}.price{font-size:4.5rem;font-weight:900}
+svg{display:block;width:100%;height:auto;margin-top:12px;font-size:11px;fill:var(--dim)}
+h3{font-size:.95rem;margin:18px 0 4px;color:var(--dim)}
+.row{display:flex;justify-content:space-between;width:100%;text-align:left;padding:12px 10px;color:var(--ink);border-radius:6px}
+button.row[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+a{color:inherit;text-underline-offset:3px}
+@media(min-width:760px){main{max-width:64rem}.app{grid-template-columns:1fr 19rem;align-items:start}#panel{position:sticky;top:20px}}
 </style></head><body><main>
 <h1>PriceCreep</h1>
 <p>What AI subscriptions cost in the US each month, before tax.</p>
-<nav aria-label="Filter by service"></nav>
-<div id="stairs" aria-label="Price levels, cheapest first">Loading prices…</div>
-<h2>Every plan</h2><ul></ul>
-<h2>History</h2><p id="history"></p>
+<div class="app"><section id="panel" aria-live="polite">Loading prices…</section><div><nav aria-label="Filter by service"></nav><div id="list"></div></div></div>
 </main><script>
 const $=s=>document.querySelector(s);let plans=[],pick="All";
 const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:n%1?2:0});
 const now=p=>p.history.at(-1)[1];
-const link=(p,text)=>{const a=el("a",text);a.href=p.url;a.style.setProperty("--c","var(--"+p.service.split(" ")[0]+")");return a};
-const date=d=>{const age=Math.floor((Date.now()-Date.parse(d))/864e5);return age<1?"today":age<8?new Intl.RelativeTimeFormat("en").format(-age,"day"):"on "+d};
-const status=c=>!c?"Not checked automatically yet":c.state==="confirmed"?"Confirmed "+date(c.day):c.state==="differs"?"Possible change: page shows $"+c.seen.join(", $"):"Couldn’t read the official page "+date(c.day);
-function draw(){
-  $("nav").replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;draw()};return b}));
-  const list=plans.filter(p=>pick==="All"||p.service===pick).sort((a,b)=>now(a)-now(b));
-  $("#stairs").replaceChildren(...[...new Set(list.map(now))].map((v,i)=>{const s=el("div",null,"step"),who=el("div",null,"who");s.style.setProperty("--i",i);who.append(...list.filter(p=>now(p)===v).map(p=>link(p,p.service+" "+p.name)));s.append(el("span",money(v),"price"),who);return s}));
-  $("ul").replaceChildren(...list.map(p=>{const li=el("li"),d=el("div");d.append(link(p,p.service+" "+p.name),el("small",status(p.check)));li.append(d,el("b",money(now(p))+" a month"));return li}));
-  const moved=list.flatMap(p=>p.history.slice(1).map(([d,v],i)=>p.service+" "+p.name+" went from "+money(p.history[i][1])+" to "+money(v)+" on "+d+"."));
-  const days=Math.max(0,...list.map(p=>p.days)),word=new Intl.PluralRules("en").select(days)==="one"?"snapshot":"snapshots";
-  $("#history").textContent=moved.length?moved.join(" "):"No price changes recorded since December 23, 2026. "+days+" daily "+word+" saved.";
+const date=d=>new Date(d+"T00:00Z").toLocaleDateString("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+let chosen="claude-pro";
+function chart(p){
+  const data=p.series.length?p.series:[["2026-12-23",now(p),false]],top=Math.max(...data.map(d=>d[1]))*1.4;
+  const t=data.map(d=>Date.parse(d[0])),span=t.at(-1)-t[0];
+  const x=i=>span?44+(t[i]-t[0])/span*266:177,y=v=>150-v/top*140;
+  const path=data.map((d,i)=>i?"H"+x(i)+"V"+y(d[1]):"M"+x(0)+" "+y(d[1])).join("");
+  const grid=[0,.5,1].map(f=>{const v=now(p)*f;return `<line x1="40" x2="320" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".15"/><text x="0" y="${y(v)+4}">$${+v.toFixed(2)}</text>`}).join("");
+  const dots=data.length<60?data.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[1])}" r="4" stroke="currentColor" stroke-width="2" fill="${d[2]?"currentColor":"var(--step)"}"/>`).join(""):"";
+  const ends=span?`<text x="44" y="170">${date(data[0][0])}</text><text x="310" y="170" text-anchor="end">${date(data.at(-1)[0])}</text>`:`<text x="177" y="170" text-anchor="middle">${date(data[0][0])}</text>`;
+  return `<svg viewBox="0 0 320 175" role="img" aria-label="Saved price history" style="color:var(--${p.service.split(" ")[0]})">${grid}<path d="${path}" fill="none" stroke="currentColor" stroke-width="3"/>${dots}${ends}</svg>`;
 }
-fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()}).catch(()=>$("#stairs").textContent="Prices didn’t load. Reload the page to try again.");
+const status=c=>!c?"Not checked automatically yet":c.state==="confirmed"?"Confirmed on the official page "+date(c.day):c.state==="differs"?"Possible change: page shows $"+c.seen.join(", $"):"Couldn’t read the official page on "+date(c.day);
+function draw(){
+  $("nav").replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;if(s!=="All")chosen=plans.find(p=>p.service===s).id;draw()};return b}));
+  const p=plans.find(p=>p.id===chosen),a=el("a","Official pricing page");a.href=p.url;
+  const g=el("div");g.innerHTML=chart(p);
+  $("#panel").replaceChildren(el("h2",p.service+" "+p.name),el("div",money(now(p)),"price"),el("div","a month, US, before tax"),g,el("p",status(p.check)+". Filled dots are days the page confirmed the price."),a);
+  $("#list").replaceChildren(...[...new Set(plans.map(p=>p.service))].filter(s=>pick==="All"||s===pick).flatMap(s=>[el("h3",s),...plans.filter(p=>p.service===s).map(p=>{const b=el("button",null,"row");b.append(el("span",p.name),el("b",money(now(p))));b.setAttribute("aria-pressed",p.id===chosen);b.onclick=()=>{chosen=p.id;draw();if(innerWidth<760)$("#panel").scrollIntoView({behavior:"smooth"})};return b})]));
+}
+fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()}).catch(()=>$("#panel").textContent="Prices didn’t load. Reload the page to try again.");
 </script></body></html>
