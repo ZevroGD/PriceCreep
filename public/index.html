@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pricecreep: what AI subscriptions cost</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101a33;--ink:#eef1ff;--dim:#9aa6cc;--line:#2b385e;--hot:#ffcf3f;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:3rem 1.25rem}
+h1{font-size:clamp(3rem,14vw,6.5rem);line-height:.9;margin:0 0 1rem;letter-spacing:-.04em}
+p{color:var(--dim);max-width:34rem}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:2rem 0}
+button{font:inherit;background:none;color:var(--ink);border:1px solid var(--line);border-radius:2rem;padding:.35rem .9rem;cursor:pointer}
+button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--bg)}
+li{display:grid;grid-template-columns:1fr auto;padding:.9rem 0;border-bottom:1px solid var(--line)}
+ul{list-style:none;padding:0}
+b{font-size:2rem;text-align:right}
+small{display:block;color:var(--dim)}
+i{grid-column:1/-1;height:6px;background:var(--hot);border-radius:3px;margin-top:.4rem}
+a{color:inherit}.warn{color:var(--hot)}
+</style></head><body><main>
+<h1>price<br>creep</h1>
+<p>What AI subscriptions cost per month, and when that changes. US list prices before tax, checked daily.</p>
+<nav></nav><ul><li>Loading prices…</li></ul>
+<p>Bars use a logarithmic scale so cheap and expensive plans both stay readable. History starts on December 23, 2026.</p>
+</main><script>
+const ul=document.querySelector("ul"),nav=document.querySelector("nav");
+let plans=[],pick="All";
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+function status(c){
+  if(!c)return["Entered by hand, not yet checked automatically"];
+  if(c.state==="confirmed")return["Confirmed on the official page "+c.day];
+  if(c.state==="differs")return["Possible change: the page shows $"+c.seen.join(", $"),"warn"];
+  return["Couldn’t read the official page on "+c.day+(c.confirmed?", last confirmed "+c.confirmed:"")];
+}
+function draw(){
+  nav.replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{
+    const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;draw()};return b}));
+  ul.replaceChildren(...plans.filter(p=>pick==="All"||p.service===pick).sort((a,b)=>a.history.at(-1)[1]-b.history.at(-1)[1]).map(p=>{
+    const now=p.history.at(-1)[1],first=p.history[0][1],li=el("li"),left=el("div"),a=el("a",p.service+" "+p.name),bar=el("i");
+    a.href=p.url;left.append(a,el("small",...status(p.check)));
+    if(now!==first)left.append(el("small",(now>first?"Up":"Down")+" from $"+first,"warn"));
+    bar.style.width=Math.log(now/3)/Math.log(500/3)*100+"%";
+    li.append(left,el("b","$"+now),bar);return li}));
+}
+fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()})
+  .catch(()=>ul.replaceChildren(el("li","Prices didn’t load. Reload the page to try again.")));
+</script></body></html>
