@@ -40,9 +40,10 @@ export class PriceLog extends DurableObject {
 const log = env => env.LOG.get(env.LOG.idFromName("main"));
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     if (new URL(req.url).pathname !== "/api/prices") return env.ASSETS.fetch(req);
     const checks = await log(env).checks();
+    if (!Object.keys(checks).length) ctx.waitUntil(log(env).check());
     return Response.json(PLANS.map(p => ({ ...p, check: checks[p.id] || null })));
   },
   async scheduled(_, env) { await log(env).check(); }

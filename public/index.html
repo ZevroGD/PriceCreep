@@ -1,46 +1,52 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>pricecreep: what AI subscriptions cost</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<title>PriceCreep: AI subscription prices</title>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#101a33;--ink:#eef1ff;--dim:#9aa6cc;--line:#2b385e;--hot:#ffcf3f;color-scheme:dark}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
-main{max-width:46rem;margin:auto;padding:3rem 1.25rem}
-h1{font-size:clamp(3rem,14vw,6.5rem);line-height:.9;margin:0 0 1rem;letter-spacing:-.04em}
-p{color:var(--dim);max-width:34rem}
-nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:2rem 0}
-button{font:inherit;background:none;color:var(--ink);border:1px solid var(--line);border-radius:2rem;padding:.35rem .9rem;cursor:pointer}
-button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--bg)}
-li{display:grid;grid-template-columns:1fr auto;padding:.9rem 0;border-bottom:1px solid var(--line)}
-ul{list-style:none;padding:0}
-b{font-size:2rem;text-align:right}
-small{display:block;color:var(--dim)}
-i{grid-column:1/-1;height:6px;background:var(--hot);border-radius:3px;margin-top:.4rem}
-a{color:inherit}.warn{color:var(--hot)}
+:root{--bg:#fff;--ink:#141414;--dim:#656565;--rule:#e2e2e2;--Claude:#c4551c;--ChatGPT:#0b7d5c;--Google:#1c62d1;--Perplexity:#087483;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--ink:#f2f2f2;--dim:#a0a0a0;--rule:#303030;--Claude:#f08a52;--ChatGPT:#35c795;--Google:#6da4ff;--Perplexity:#48c4d4}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:52rem;margin:auto;padding:0 20px 64px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:20px 0 14px;border-bottom:2px solid var(--ink)}
+h1{margin:0;font-size:1.5rem;font-weight:800;letter-spacing:-.02em}
+header span,.note,small{color:var(--dim);font-size:.8rem}
+h2{font-size:1.1rem;margin:40px 0 4px}
+nav{display:flex;overflow-x:auto;gap:20px;border-bottom:1px solid var(--rule);margin-top:16px}
+button{font:inherit;white-space:nowrap;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);padding:10px 0;cursor:pointer}
+button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);font-weight:500}
+.row{display:grid;grid-template-columns:8.5rem 1fr 3.8rem;gap:10px;align-items:center;min-height:30px}
+.track{height:12px;border-left:1px solid var(--dim)}
+.bar{height:100%;min-width:2px;background:var(--c)}
+.row b{text-align:right;font-weight:500}
+.axis{display:flex;justify-content:space-between;margin:4px 4.4rem 0 9.1rem;color:var(--dim);font-size:.75rem;border-top:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th{font-weight:400;color:var(--dim);font-size:.8rem}
+th,td{text-align:right;padding:10px 0 10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+a{color:inherit;text-underline-offset:3px}small{display:block}
+.dot{display:inline-block;width:8px;height:8px;background:var(--c);margin-right:8px}
 </style></head><body><main>
-<h1>price<br>creep</h1>
-<p>What AI subscriptions cost per month, and when that changes. US list prices before tax, checked daily.</p>
-<nav></nav><ul><li>Loading prices…</li></ul>
-<p>Bars use a logarithmic scale so cheap and expensive plans both stay readable. History starts on December 23, 2026.</p>
+<header><h1>PriceCreep</h1><span>US monthly prices, before tax</span></header>
+<nav aria-label="Filter by service"></nav>
+<h2>Price per month</h2><div id="chart">Loading prices…</div>
+<h2>Plans</h2>
+<table><thead><tr><th>Plan</th><th>Month</th><th>12 months paid monthly</th></tr></thead><tbody></tbody></table>
+<h2>Changes</h2><div id="changes" class="note"></div>
 </main><script>
-const ul=document.querySelector("ul"),nav=document.querySelector("nav");
-let plans=[],pick="All";
-const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
-function status(c){
-  if(!c)return["Entered by hand, not yet checked automatically"];
-  if(c.state==="confirmed")return["Confirmed on the official page "+c.day];
-  if(c.state==="differs")return["Possible change: the page shows $"+c.seen.join(", $"),"warn"];
-  return["Couldn’t read the official page on "+c.day+(c.confirmed?", last confirmed "+c.confirmed:"")];
-}
+const $=s=>document.querySelector(s);let plans=[],pick="All";
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const money=n=>"$"+n.toLocaleString("en-US",{minimumFractionDigits:n%1?2:0});
+const now=p=>p.history.at(-1)[1],color=(e,p)=>(e.style.setProperty("--c","var(--"+p.service.split(" ")[0]+")"),e);
+const status=c=>!c?"Not checked automatically yet":c.state==="confirmed"?"Confirmed "+c.day:c.state==="differs"?"Possible change, page shows $"+c.seen.join(", $"):"Official page unreadable on "+c.day;
 function draw(){
-  nav.replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{
-    const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;draw()};return b}));
-  ul.replaceChildren(...plans.filter(p=>pick==="All"||p.service===pick).sort((a,b)=>a.history.at(-1)[1]-b.history.at(-1)[1]).map(p=>{
-    const now=p.history.at(-1)[1],first=p.history[0][1],li=el("li"),left=el("div"),a=el("a",p.service+" "+p.name),bar=el("i");
-    a.href=p.url;left.append(a,el("small",...status(p.check)));
-    if(now!==first)left.append(el("small",(now>first?"Up":"Down")+" from $"+first,"warn"));
-    bar.style.width=Math.log(now/3)/Math.log(500/3)*100+"%";
-    li.append(left,el("b","$"+now),bar);return li}));
+  $("nav").replaceChildren(...["All",...new Set(plans.map(p=>p.service))].map(s=>{const b=el("button",s);b.setAttribute("aria-pressed",s===pick);b.onclick=()=>{pick=s;draw()};return b}));
+  const list=plans.filter(p=>pick==="All"||p.service===pick).sort((a,b)=>now(a)-now(b));
+  const top=Math.ceil(Math.max(...list.map(now))/100)*100;
+  const axis=el("div",null,"axis");axis.append(...[0,top/2,top].map(n=>el("span",money(n))));
+  $("#chart").replaceChildren(...list.map(p=>{const r=el("div",null,"row"),t=el("div",null,"track"),b=el("div",null,"bar");b.style.width=now(p)/top*100+"%";t.append(color(b,p));r.append(el("span",p.service+" "+p.name),t,el("b",money(now(p))));return r}),axis);
+  $("tbody").replaceChildren(...list.map(p=>{const tr=el("tr"),td=el("td"),a=el("a",p.service+" "+p.name);a.href=p.url;td.append(color(el("span",null,"dot"),p),a,el("small",status(p.check)));tr.append(td,el("td",money(now(p))),el("td",money(Math.round(now(p)*1200)/100)));return tr}));
+  const moved=list.flatMap(p=>p.history.slice(1).map(([d,v],i)=>[d,p.service+" "+p.name+": "+money(p.history[i][1])+" to "+money(v)])).sort().reverse();
+  $("#changes").replaceChildren(...(moved.length?moved.map(([d,t])=>el("p",d+", "+t)):[el("p","No price changes recorded since tracking began on December 23, 2026.")]));
 }
-fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()})
-  .catch(()=>ul.replaceChildren(el("li","Prices didn’t load. Reload the page to try again.")));
+fetch("/api/prices").then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{plans=d;draw()}).catch(()=>$("#chart").textContent="Prices didn’t load. Reload the page to try again.");
 </script></body></html>
